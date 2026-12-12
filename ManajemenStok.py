@@ -1,6 +1,58 @@
 import streamlit as st
 import pandas as pd
+import csv
+import os
 from datetime import datetime
+
+#Nama file csv
+f_brg = "data_barang.csv"
+f_transaksi = "riwayat_transaksi.csv"
+
+#Baca data barang
+def muat_brg():
+    with open(f_brg, "r", newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+
+        return [
+            [
+                row["Kode"],
+                row["Nama"],
+                int(row["Harga"]),
+                int(row["Stok"])]
+            for row in reader
+        ]
+
+#Simpan data barang
+def simpan_brg(data):
+    with open(f_brg, "w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["Kode", "Nama", "Harga", "Stok"])
+        writer.writerows(data)
+
+#Baca riwayat transaksi
+def muat_transaksi():
+    with open(f_transaksi, "r", newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        data = list(reader)
+
+        for item in data:
+            item["Harga"] = int(item["Harga"])
+            item["Jumlah"] = int(item["Jumlah"])
+            item["Subtotal"] = int(item["Subtotal"])
+
+        return data
+
+#Simpan riwayat transaksi
+def simpan_transaksi(data):
+    with open(f_transaksi, "w", newline="", encoding="utf-8") as file:
+        kolom = [
+            "ID Transaksi", "Tanggal", "Kode",
+            "Nama", "Harga", "Jumlah", "Subtotal"
+        ]
+
+        writer = csv.DictWriter(file, fieldnames=kolom)
+        writer.writeheader()
+        writer.writerows(data)
 
 #===============================
 # CONFIGURASI APLIKASI
@@ -12,16 +64,23 @@ st.set_page_config(
 )
 
 # DATA BARANG
+if not os.path.exists(f_brg):
+    data_awal = [
+        ['B01', 'Buku Tulis', 5000, 15],
+        ['B02', 'Pensil', 2500, 15],
+        ['B03', 'Pulpen', 3000, 15],
+        ['B04', 'Penghapus', 3000, 15],
+    ]
+    simpan_brg(data_awal)
+
+if not os.path.exists(f_transaksi):
+    simpan_transaksi([])
+
 if "daftar_barang" not in st.session_state:
-    st.session_state.daftar_barang = [
-    ['B01', 'Buku Tulis', 5000, 15],
-    ['B02', 'Pensil', 2500, 15],
-    ['B03', 'Pulpen', 3000, 15],
-    ['B04', 'Penghapus', 3000, 15],
-]
+    st.session_state.daftar_barang = muat_brg()
 
 if "riwayat_transaksi" not in st.session_state:
-    st.session_state.riwayat_transaksi = []
+    st.session_state.riwayat_transaksi = muat_transaksi()
 
 if "keranjang" not in st.session_state:
     st.session_state.keranjang = []
@@ -106,6 +165,7 @@ def tambah_barang():
                     int(harga),
                     int(stok)
                 ])
+                simpan_brg(daftar_barang)
 
                 st.success("Barang berhasil ditambahkan")
                 
@@ -155,6 +215,7 @@ def tambah_stok():
 
             else:
                 barang_ditemukan[3] += int(jumlah)
+                simpan_brg(daftar_barang)
                 st.success("Stok berhasil ditambahkan")
                 st.write(
                     "Stok Terkini: ",
@@ -325,6 +386,8 @@ def transaksi_penjualan():
                         })
 
                 #Kosongin keranjang
+                simpan_brg(daftar_barang)
+                simpan_transaksi(riwayat_transaksi)
                 keranjang.clear()
                 st.success("Transaksi Berhasil")
                 st.rerun()
